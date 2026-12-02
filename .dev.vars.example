@@ -1,0 +1,8 @@
+BETTER_AUTH_SECRET=replace-with-a-random-secret-at-least-32-characters
+BETTER_AUTH_URL=http://localhost:5173
+BETTER_AUTH_TRUSTED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+ACCOUNT_ID=your-cloudflare-account-id
+DATABASE_ID=your-d1-database-id
+API_TOKEN=your-cloudflare-api-token
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
