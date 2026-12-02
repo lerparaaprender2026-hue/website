@@ -84,15 +84,17 @@ Cadastre estas variáveis no painel da Vercel, sem prefixo `VITE_`:
 
 - `ACCOUNT_ID`, `DATABASE_ID` e `API_TOKEN` para o D1 remoto.
 - `BETTER_AUTH_SECRET` (segredo aleatório com pelo menos 32 caracteres),
-  `BETTER_AUTH_URL` e `BETTER_AUTH_TRUSTED_ORIGINS`.
+  `BETTER_AUTH_URL` e, se necessário, `BETTER_AUTH_TRUSTED_ORIGINS` para
+  origens adicionais exatas. A origem de `BETTER_AUTH_URL` já é confiável.
 - `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` para logs remotos.
 
-Em Preview, a função exige as variáveis `PREVIEW_*` listadas em
-`.env.example`; ela não reutiliza as credenciais sem prefixo. Configure-as
-somente no escopo Preview, usando um D1 e Redis isolados, token e segredo de
-autenticação próprios, diferentes dos de Production. `BETTER_AUTH_URL` em
-Preview é derivada do domínio exato fornecido pela Vercel; não configure um
-valor manual. O domínio da implantação também é incluído como origem confiável.
+Em Preview, a função exige as credenciais `PREVIEW_*` listadas em `.env.example`;
+ela não reutiliza as credenciais sem prefixo. Configure-as somente no escopo
+Preview, usando um D1 e Redis isolados, token e segredo de autenticação próprios,
+diferentes dos de Production. `PREVIEW_BETTER_AUTH_TRUSTED_ORIGINS` é opcional
+para origens adicionais. `BETTER_AUTH_URL` em Preview é derivada do domínio exato
+fornecido pela Vercel; não configure um valor manual. O domínio da implantação
+também é incluído como origem confiável.
 Em Production, configure apenas as variáveis sem prefixo no escopo Production.
 Em Development, `BETTER_AUTH_URL` e `BETTER_AUTH_TRUSTED_ORIGINS` devem apontar
 para as origens locais usadas no desenvolvimento.
