@@ -168,6 +168,6 @@ Todas as rotas `/api/books` exigem uma sessão Better Auth. Consultas são
 permitidas para usuários autenticados; criação, edição e exclusão verificam no
 backend a role da sessão e retornam `403` para quem não for `admin`. A
 autenticação e as sessões usam o D1 remoto configurado pelas variáveis de
-ambiente. O binding D1 em `wrangler.toml` é usado pelo Wrangler para migrations
-e execução de Worker; a função da Vercel não depende desse binding nem de
-arquivos `.env` locais. O login por username aceita somente seis dígitos.
+ambiente. O binding D1 em `wrangler.toml` é usado pelo Wrangler para localizar o banco
+nas migrations e no desenvolvimento local; a função da Vercel não depende
+desse binding nem de arquivos `.env` locais. O login por username aceita somente seis dígitos.
