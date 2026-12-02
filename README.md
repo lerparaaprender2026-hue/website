@@ -53,75 +53,53 @@ exatas. Origens do Codespaces ou de produção devem ser declaradas explicitamen
 não há liberação automática de domínios amplos. Nunca versione tokens ou
 `.dev.vars`.
 
-## D1 e implantação
+## Banco de dados e desenvolvimento local
 
-As consultas e operações de livros ficam em `src/db/books.ts`; a migration
-inicial está em `migrations/`. O Worker usa `src/db/rest-d1.ts` para consultar o
-D1 e não depende de um binding em tempo de execução. O binding D1 no Wrangler é
-necessário para que o comando de migrations localize o banco remoto.
+O projeto usa Cloudflare D1 remoto por meio da API REST e Upstash Redis para
+armazenar logs. A conta Cloudflare continua necessária para o D1 e para aplicar
+migrations; isso não significa que a aplicação seja implantada como Worker.
 
-Após configurar o binding D1 e autenticar o Wrangler:
+Para preparar o ambiente local, copie `.dev.vars.example` para `.dev.vars`,
+preencha as credenciais e execute:
 
 ```sh
+npm ci
 npm run db:remote
-npm run deploy
+npm run dev
 ```
+
+O binding D1 em `wrangler.toml` é usado pelo Wrangler somente para localizar o
+banco ao aplicar migrations e executar o ambiente local. A função hospedada na
+Vercel acessa o D1 pela API REST e não depende desse binding em runtime.
 
 ## Implantação na Vercel
 
-O frontend usa Vite e é publicado como arquivos estáticos em `dist/`. A API Hono
-é encaminhada por uma única função Node.js em `api/[...path].ts`; o rewrite em
-`vercel.json` mantém os caminhos `/api/*` originais para o roteador Hono. O
-adaptador injeta as variáveis de ambiente da função no backend, sem expor
-credenciais ao bundle do navegador.
+A implantação da aplicação deve ser feita pela integração do repositório com a
+Vercel. Use a raiz do projeto `/`, Node.js 22.x, instalação `npm ci`, build
+`npm run build` e diretório de saída `dist`. A configuração está versionada em
+`vercel.json`; a API Hono é executada pela função Node em
+`api/[...path].ts`, enquanto o frontend Vite é servido como arquivos estáticos.
 
-Conecte o repositório à Vercel com a raiz do projeto na pasta principal. A
-configuração versionada define o preset Vite, `npm ci`, `npm run build` e a
-saída `dist/`. As funções usam Node.js 22.x. Não é necessário configurar
-servidores permanentes, armazenamento local ou um banco adicional.
-
-Cadastre estas variáveis no painel da Vercel, sem prefixo `VITE_`:
+Cadastre as variáveis abaixo no painel da Vercel, sem prefixo `VITE_`:
 
 - `ACCOUNT_ID`, `DATABASE_ID` e `API_TOKEN` para o D1 remoto.
 - `BETTER_AUTH_SECRET` (segredo aleatório com pelo menos 32 caracteres),
-  `BETTER_AUTH_URL` e, se necessário, `BETTER_AUTH_TRUSTED_ORIGINS` para
-  origens adicionais exatas. A origem de `BETTER_AUTH_URL` já é confiável.
-- `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` para logs remotos.
+  `BETTER_AUTH_URL` e, se necessário, `BETTER_AUTH_TRUSTED_ORIGINS`.
+- `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` para os logs.
 
-Em Preview, a função exige as credenciais `PREVIEW_*` listadas em `.env.example`;
-ela não reutiliza as credenciais sem prefixo. Configure-as somente no escopo
-Preview, usando um D1 e Redis isolados, token e segredo de autenticação próprios,
-diferentes dos de Production. `PREVIEW_BETTER_AUTH_TRUSTED_ORIGINS` é opcional
-para origens adicionais. `BETTER_AUTH_URL` em Preview é derivada do domínio exato
-fornecido pela Vercel; não configure um valor manual. O domínio da implantação
-também é incluído como origem confiável.
-Em Production, configure apenas as variáveis sem prefixo no escopo Production.
-Em Development, `BETTER_AUTH_URL` e `BETTER_AUTH_TRUSTED_ORIGINS` devem apontar
-para as origens locais usadas no desenvolvimento.
+Em Preview, configure as variáveis `PREVIEW_*` documentadas em
+`.env.example`, usando D1 e Redis isolados e credenciais próprias. A URL de
+autenticação de Preview é derivada do domínio exato fornecido pela Vercel.
+Em Production, configure as variáveis sem prefixo no escopo Production.
 
-As migrations não são executadas durante o build ou em uma função serverless.
-Antes de habilitar o sistema de empréstimos, aplique as migrations pendentes no
-D1 remoto de destino pelo procedimento administrativo apropriado. Não conecte
-Preview a dados de produção para validar operações de escrita.
+As migrations não são executadas durante o build nem dentro da função
+serverless. Aplique as migrations pendentes no D1 de destino antes de habilitar
+os empréstimos. Nunca use o banco de produção para validar operações de escrita
+em Preview.
 
-Configure as variáveis do Upstash como secrets no Worker antes da implantação:
-
-```sh
-npx wrangler secret put API_TOKEN
-npx wrangler secret put UPSTASH_REDIS_REST_URL
-npx wrangler secret put UPSTASH_REDIS_REST_TOKEN
-npx wrangler secret put BETTER_AUTH_SECRET
-```
-
-Configure `ACCOUNT_ID`, `DATABASE_ID` e `BETTER_AUTH_URL` como variáveis do
-Worker. `BETTER_AUTH_URL` deve apontar para a URL pública da aplicação; informe
-também as origens públicas exatas em `BETTER_AUTH_TRUSTED_ORIGINS`. Para criar o
-primeiro administrador, cadastre uma conta e
-promova-a manualmente no D1; novos cadastros sempre recebem `role = 'user'`:
-
-```sh
-npx wrangler d1 execute website --remote --command="UPDATE user SET role = 'admin' WHERE email = 'admin@exemplo.com'"
-```
+Não use `wrangler deploy` para publicar a aplicação: o destino de hospedagem
+do site e da API é a Vercel. O Wrangler permanece como ferramenta auxiliar para
+desenvolvimento local e migrations do D1.
 
 ## Rotas
 
@@ -190,6 +168,6 @@ Todas as rotas `/api/books` exigem uma sessão Better Auth. Consultas são
 permitidas para usuários autenticados; criação, edição e exclusão verificam no
 backend a role da sessão e retornam `403` para quem não for `admin`. A
 autenticação e as sessões usam o D1 remoto configurado pelas variáveis de
-ambiente. O binding D1 em `wrangler.toml` é usado pelo Wrangler para migrations
-e execução de Worker; a função da Vercel não depende desse binding nem de
-arquivos `.env` locais. O login por username aceita somente seis dígitos.
+ambiente. O binding D1 em `wrangler.toml` é usado pelo Wrangler para localizar o banco
+nas migrations e no desenvolvimento local; a função da Vercel não depende
+desse binding nem de arquivos `.env` locais. O login por username aceita somente seis dígitos.

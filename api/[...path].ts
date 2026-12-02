@@ -39,7 +39,7 @@ function getRuntimeEnv(): Env {
   return {
     ACCOUNT_ID: requiredEnv(
       `${prefix}ACCOUNT_ID`,
-      isPreview ? variable("ACCOUNT_ID") : process.env.ACCOUNT_ID || process.env.ACOUNNT_ID,
+      variable("ACCOUNT_ID"),
     ),
     DATABASE_ID: requiredEnv(`${prefix}DATABASE_ID`, variable("DATABASE_ID")),
     API_TOKEN: requiredEnv(`${prefix}API_TOKEN`, variable("API_TOKEN")),
