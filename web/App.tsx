@@ -703,6 +703,26 @@ function CatalogPage({
 }) {
   const [format, setFormat] = useState<"all" | "physical" | "online">("all");
   const [section, setSection] = useState<"catalog" | "requests" | "loans">("catalog");
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    function handleCatalogSearchShortcut(event: KeyboardEvent) {
+      if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+
+      const activeElement = document.activeElement;
+      const isEditingField = activeElement instanceof HTMLElement && (
+        activeElement.isContentEditable ||
+        activeElement.matches("input, textarea, select")
+      );
+      if (isEditingField && activeElement !== searchInputRef.current) return;
+
+      event.preventDefault();
+      searchInputRef.current?.focus();
+    }
+
+    window.addEventListener("keydown", handleCatalogSearchShortcut);
+    return () => window.removeEventListener("keydown", handleCatalogSearchShortcut);
+  }, []);
   const visible = books.filter((book) => format === "all" || book.format === format);
   const availability = new Map(loanOverview.availability.map((item) => [item.book_id, item.state]));
   const pendingRequests = loanOverview.requests.filter((request) => request.status === "pending").length;
@@ -732,7 +752,7 @@ function CatalogPage({
     {loanError && <div className="loan-error" role="alert"><span>{loanError}</span><button className="outline-button" onClick={onRefreshLoans}>Tentar novamente</button></div>}
     {section === "catalog" && <>
       <div className="catalog-toolbar">
-        <label className="search-box"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por título, autor, editora ou descrição" /><kbd>⌘ K</kbd></label>
+        <label className="search-box"><Search size={18} /><input ref={searchInputRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por título, autor, editora ou descrição" /><kbd>Ctrl/⌘ K</kbd></label>
         <div className="format-filter" aria-label="Filtrar por formato">
           <button className={format === "all" ? "active" : ""} onClick={() => setFormat("all")}>Todos</button>
           <button className={format === "physical" ? "active" : ""} onClick={() => setFormat("physical")}>Físicos</button>
