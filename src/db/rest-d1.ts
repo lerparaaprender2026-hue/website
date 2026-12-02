@@ -35,7 +35,7 @@ export function isRemoteD1Unavailable(error: unknown): boolean {
 }
 
 export function createRestD1(env: Env): D1Database {
-  const accountId = env.ACCOUNT_ID || env.ACOUNNT_ID;
+  const accountId = env.ACCOUNT_ID;
   if (!accountId || !env.DATABASE_ID || !env.API_TOKEN) {
     throw new Error("Configuração do banco remoto incompleta.");
   }
