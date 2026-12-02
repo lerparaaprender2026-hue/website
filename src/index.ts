@@ -1,0 +1,89 @@
+import { Hono } from "hono";
+import { createAuth } from "./auth.ts";
+import books from "./routes/books.ts";
+import loans from "./routes/loans.ts";
+import activity from "./routes/activity.ts";
+import settings from "./routes/settings.ts";
+import users from "./routes/users.ts";
+import systemLogs from "./routes/system-logs.ts";
+import { writeSystemLog } from "./logging.ts";
+import { isRemoteD1Unavailable } from "./db/rest-d1.ts";
+import type { Env } from "./env.ts";
+
+const app = new Hono<{ Bindings: Env }>();
+
+app.get("/api/health", (c) => c.json({ name: "livraria-api", status: "ok" }));
+app.on(["GET", "POST"], "/api/auth/*", async (c) => {
+  const response = await createAuth(c.env).handler(c.req.raw);
+  if (response.status >= 400) {
+    await writeSystemLog(c.env, {
+      level: response.status >= 500 ? "error" : "warning",
+      area: "Autenticação",
+      message: `Falha na requisição de autenticação (${response.status}).`,
+      statusCode: response.status,
+    });
+  }
+  return response;
+});
+app.route("/api/books", books);
+app.route("/api/loans", loans);
+app.route("/api/activity", activity);
+app.route("/api/settings", settings);
+app.route("/api/users", users);
+app.route("/api/system-logs", systemLogs);
+
+app.onError(async (error, c) => {
+  const isLoanRoute = c.req.path.startsWith("/api/loans");
+  const technicalMessage = `${error.name}: ${error.message}\n${error.stack ?? ""}`;
+  const missingLoanSchema = isLoanRoute && /no such (?:table|column)|does not exist/i.test(error.message);
+  const remoteDatabaseUnavailable = isRemoteD1Unavailable(error);
+  const area = isLoanRoute ? loanErrorArea(c.req.path) : "Backend";
+  const status = missingLoanSchema || remoteDatabaseUnavailable ? 503 : 500;
+
+  await writeSystemLog(c.env, {
+    level: "error",
+    area,
+    message: missingLoanSchema
+      ? "As tabelas necessárias para empréstimos não estão disponíveis."
+      : remoteDatabaseUnavailable
+        ? "Não foi possível conectar ao banco de dados remoto."
+        : "O servidor não conseguiu concluir uma operação.",
+    technicalDetail: `${c.req.method} ${c.req.path}\n${technicalMessage}`,
+    statusCode: status,
+  });
+
+  if (missingLoanSchema) {
+    return c.json({
+      error: "Os empréstimos ainda não estão habilitados no banco. É necessário aplicar as atualizações do banco de dados antes de continuar.",
+    }, 503);
+  }
+  if (remoteDatabaseUnavailable) {
+    return c.json({
+      error: isLoanRoute
+        ? "Não foi possível confirmar a operação porque o banco remoto está indisponível. Atualize a lista antes de tentar novamente."
+        : "Não foi possível conectar ao banco remoto. Tente novamente quando o serviço estiver disponível.",
+    }, status);
+  }
+  if (isLoanRoute) {
+    return c.json({ error: loanFailureMessage(c.req.method, c.req.path) }, status);
+  }
+  return c.json({ error: "Ocorreu uma falha interna ao processar esta solicitação. Tente novamente." }, status);
+});
+
+function loanErrorArea(path: string) {
+  if (path.endsWith("/return-confirmation")) return "Confirmação de devolução";
+  if (path.endsWith("/return-request")) return "Solicitação de devolução";
+  if (path.includes("/decision")) return "Decisão de solicitação";
+  if (path.endsWith("/requests")) return "Solicitação de empréstimo";
+  return "Consulta de empréstimos";
+}
+
+function loanFailureMessage(method: string, path: string) {
+  if (path.endsWith("/return-confirmation")) return "Não foi possível confirmar a devolução. Atualize os empréstimos e tente novamente.";
+  if (path.endsWith("/return-request")) return "Não foi possível registrar o pedido de devolução. Tente novamente.";
+  if (path.includes("/decision")) return "Não foi possível concluir a decisão da solicitação. Atualize a lista e tente novamente.";
+  if (method === "POST" && path.endsWith("/requests")) return "Não foi possível registrar a solicitação de empréstimo. Tente novamente.";
+  return "Não foi possível carregar as solicitações e os empréstimos. Tente atualizar a lista.";
+}
+
+export default app;
