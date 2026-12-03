@@ -43,21 +43,43 @@ export function createRestD1(env: Env): D1Database {
   const databasePath = encodeURIComponent(env.DATABASE_ID);
 
   async function execute(sql: string, params: unknown[] = []): Promise<RestQueryResult> {
-    const response = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${accountPath}/d1/database/${databasePath}/query`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${env.API_TOKEN}`,
-          "Content-Type": "application/json",
+    let response: Response;
+    try {
+      response = await fetch(
+        `https://api.cloudflare.com/client/v4/accounts/${accountPath}/d1/database/${databasePath}/query`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${env.API_TOKEN}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ sql, params }),
         },
-        body: JSON.stringify({ sql, params }),
-      },
-    );
+      );
+    } catch (error) {
+      console.error("[D1 REST] Falha de rede ao chamar a Cloudflare.", {
+        message: error instanceof Error ? error.message : "Erro de rede desconhecido.",
+      });
+      throw error;
+    }
 
-    const body = await response.json() as RestApiResponse;
+    let body: RestApiResponse;
+    try {
+      body = await response.json() as RestApiResponse;
+    } catch (error) {
+      console.error("[D1 REST] A Cloudflare retornou uma resposta que não pôde ser lida.", {
+        status: response.status,
+        message: error instanceof Error ? error.message : "Resposta inválida.",
+      });
+      throw error;
+    }
+
     if (!response.ok || !body.success) {
       const message = body.errors?.[0]?.message ?? "Falha ao consultar o D1 remoto.";
+      console.error("[D1 REST] A API da Cloudflare recusou a consulta ao D1.", {
+        status: response.status,
+        message,
+      });
       throw new RemoteD1Error(message, response.status);
     }
 
