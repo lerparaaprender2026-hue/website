@@ -16,8 +16,42 @@ app.get("/api/health", (c) => c.json({ name: "livraria-api", status: "ok" }));
 
 app.get("/api/health/database", async (c) => {
   try {
-    await createRestD1(c.env).prepare("SELECT 1 AS connection_ok").first();
-    return c.json({ name: "livraria-api", database: "ok" });
+    const database = createRestD1(c.env);
+    await database.prepare("SELECT 1 AS connection_ok").first();
+
+    // Check the exact columns Better Auth reads and writes. This catches
+    // unapplied auth migrations without returning any user or session data.
+    const authSchemaChecks = [
+      "SELECT id, name, email, email_verified, image, created_at, updated_at, role, banned, ban_reason, ban_expires, username, display_username, cin, phone, degree FROM user LIMIT 0",
+      "SELECT id, expires_at, token, created_at, updated_at, ip_address, user_agent, impersonated_by, user_id FROM session LIMIT 0",
+      "SELECT id, account_id, provider_id, user_id, access_token, refresh_token, id_token, access_token_expires_at, refresh_token_expires_at, scope, password, created_at, updated_at FROM account LIMIT 0",
+      "SELECT id, identifier, value, expires_at, created_at, updated_at FROM verification LIMIT 0",
+    ];
+    try {
+      for (const sql of authSchemaChecks) {
+        await database.prepare(sql).all();
+      }
+    } catch (error) {
+      console.error("[DB health] O D1 responde, mas o esquema de autenticação está incompleto.", {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+        upstreamStatus: typeof error === "object" && error !== null && "status" in error
+          ? Number((error as { status: unknown }).status)
+          : undefined,
+        message: error instanceof Error ? error.message.slice(0, 180) : "Erro desconhecido",
+      });
+      return c.json({
+        name: "livraria-api",
+        database: "ok",
+        authenticationSchema: "error",
+        code: "AUTH_SCHEMA_MISMATCH",
+      }, 503);
+    }
+
+    return c.json({
+      name: "livraria-api",
+      database: "ok",
+      authenticationSchema: "ok",
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     const upstreamStatus = typeof error === "object" && error !== null && "status" in error
@@ -43,9 +77,20 @@ app.get("/api/health/database", async (c) => {
     }, 503);
   }
 });
+
 app.on(["GET", "POST"], "/api/auth/*", async (c) => {
   const response = await createAuth(c.env).handler(c.req.raw);
   if (response.status >= 400) {
+    const errorBody = await response.clone().json().catch(() => null) as
+      | { code?: unknown; message?: unknown }
+      | null;
+    console.error("[Auth] Better Auth retornou uma resposta de erro.", {
+      method: c.req.method,
+      path: c.req.path,
+      status: response.status,
+      code: typeof errorBody?.code === "string" ? errorBody.code.slice(0, 80) : undefined,
+      message: typeof errorBody?.message === "string" ? errorBody.message.slice(0, 160) : undefined,
+    });
     await writeSystemLog(c.env, {
       level: response.status >= 500 ? "error" : "warning",
       area: "Autenticação",
@@ -69,6 +114,15 @@ app.onError(async (error, c) => {
   const remoteDatabaseUnavailable = isRemoteD1Unavailable(error);
   const area = isLoanRoute ? loanErrorArea(c.req.path) : "Backend";
   const status = missingLoanSchema || remoteDatabaseUnavailable ? 503 : 500;
+
+  console.error("[API] Exceção não tratada.", {
+    method: c.req.method,
+    path: c.req.path,
+    errorName: error.name,
+    errorMessage: error.message.slice(0, 200),
+    remoteDatabaseUnavailable,
+    status,
+  });
 
   await writeSystemLog(c.env, {
     level: "error",
