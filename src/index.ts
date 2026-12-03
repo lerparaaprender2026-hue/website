@@ -13,6 +13,36 @@ import type { Env } from "./env.ts";
 const app = new Hono<{ Bindings: Env }>();
 
 app.get("/api/health", (c) => c.json({ name: "livraria-api", status: "ok" }));
+
+app.get("/api/health/database", async (c) => {
+  try {
+    await createRestD1(c.env).prepare("SELECT 1 AS connection_ok").first();
+    return c.json({ name: "livraria-api", database: "ok" });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    const upstreamStatus = typeof error === "object" && error !== null && "status" in error
+      ? Number((error as { status: unknown }).status)
+      : undefined;
+    const code = message === "Configuração do banco remoto incompleta."
+      ? "DATABASE_CONFIGURATION_MISSING"
+      : error instanceof Error && error.name === "RemoteD1Error"
+        ? "CLOUDFLARE_D1_REJECTED_REQUEST"
+        : error instanceof TypeError
+          ? "NETWORK_ERROR"
+          : "DATABASE_QUERY_FAILED";
+    console.error("[DB health] Falha no teste de conexão com D1.", {
+      code,
+      upstreamStatus: Number.isFinite(upstreamStatus) ? upstreamStatus : undefined,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return c.json({
+      name: "livraria-api",
+      database: "error",
+      code,
+      ...(Number.isFinite(upstreamStatus) ? { upstreamStatus } : {}),
+    }, 503);
+  }
+});
 app.on(["GET", "POST"], "/api/auth/*", async (c) => {
   const response = await createAuth(c.env).handler(c.req.raw);
   if (response.status >= 400) {
