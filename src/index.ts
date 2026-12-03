@@ -7,7 +7,7 @@ import settings from "./routes/settings.ts";
 import users from "./routes/users.ts";
 import systemLogs from "./routes/system-logs.ts";
 import { writeSystemLog } from "./logging.ts";
-import { isRemoteD1Unavailable } from "./db/rest-d1.ts";
+import { createRestD1, isRemoteD1Unavailable } from "./db/rest-d1.ts";
 import type { Env } from "./env.ts";
 
 const app = new Hono<{ Bindings: Env }>();
