@@ -9,5 +9,10 @@
       "source": "/api/:path*",
       "destination": "/api/[...path]?__hono_path=:path*"
     }
-  ]
+  ],
+  "functions": {
+    "api/[...path].ts": {
+      "includeFiles": "src/**/*.ts"
+    }
+  }
 }
