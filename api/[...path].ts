@@ -63,7 +63,7 @@ async function restoreOriginalPath(request: Request): Promise<Request> {
   if (originalPath === null) return request;
 
   url.searchParams.delete(originalPathParam);
-  url.pathname = `/api/${originalPath.replace(/^\\/+/, "")}`;
+  url.pathname = `/api/${originalPath.replace(/^\/+/, "")}`;
   const method = request.method.toUpperCase();
   const body = method === "GET" || method === "HEAD"
     ? undefined
