@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "npm run build && wrangler dev --ip 0.0.0.0 --port 8790",
-    "build": "tsc --noEmit && tsc --noEmit -p tsconfig.web.json && vite build",
+    "build": "tsc --noEmit && tsc -p tsconfig.server.json && tsc --noEmit -p tsconfig.web.json && vite build",
     "preview": "npm run build && wrangler dev --ip 0.0.0.0",
     "db:remote": "wrangler d1 migrations apply website --remote",
     "typecheck": "tsc --noEmit"
