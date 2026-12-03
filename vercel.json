@@ -12,7 +12,7 @@
   ],
   "functions": {
     "api/[...path].ts": {
-      "includeFiles": "src/**/*.ts"
+      "includeFiles": "api-build/**/*.js"
     }
   }
 }
