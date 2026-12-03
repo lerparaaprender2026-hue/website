@@ -1,4 +1,4 @@
-import app from "../src/index";
+import app from "../src/index.ts";
 import type { Env } from "../src/env.ts";
 
 const originalPathParam = "__hono_path";
