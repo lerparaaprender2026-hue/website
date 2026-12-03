@@ -1,4 +1,4 @@
-import app from "../src/index.ts";
+import app from "../src/index";
 import type { Env } from "../src/env.ts";
 
 const originalPathParam = "__hono_path";
@@ -63,7 +63,7 @@ async function restoreOriginalPath(request: Request): Promise<Request> {
   if (originalPath === null) return request;
 
   url.searchParams.delete(originalPathParam);
-  url.pathname = `/api/${originalPath.replace(/^\/+/, "")}`;
+  url.pathname = `/api/${originalPath.replace(/^\\/+/, "")}`;
   const method = request.method.toUpperCase();
   const body = method === "GET" || method === "HEAD"
     ? undefined
