@@ -639,7 +639,7 @@ function SignIn({ onSignIn, onSignUp, notice, clearNotice }: {
                 <FormField label="E-mail" icon={<Mail size={17} />}><input name="email" type="email" autoComplete="email" required placeholder="voce@exemplo.com" /></FormField>
                 <FormField label="Telefone" icon={<span className="phone-icon">#</span>}><PhoneInput name="phone" autoComplete="tel" /></FormField>
               </>}
-              <FormField label="CIN · 6 dígitos" icon={<Fingerprint size={17} />}>
+              <FormField label="CIM · 6 dígitos" icon={<Fingerprint size={17} />}>
                 <input name="cin" inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} autoComplete="username" required placeholder="000000" />
               </FormField>
               <FormField label="Senha" icon={<LockKeyhole size={17} />}>
@@ -1262,10 +1262,10 @@ function MembersPage({ members, currentUser, onAdd, onRole, onDegree, onPhone, o
   return <>
     <section className="page-heading admin-heading"><div><span className="eyebrow"><span /> COMUNIDADE</span><h1>Quem faz parte.</h1><p>Contas, permissões e acessos da biblioteca.</p></div><button className="primary-button" onClick={() => setDialog("new")}><Plus size={17} /> Adicionar pessoa</button></section>
     <div className="stat-strip member-stats"><div><span>PESSOAS CADASTRADAS</span><strong>{members.length}</strong></div><div><span>ADMINISTRADORAS</span><strong>{members.filter((member) => member.role === "admin").length}</strong></div><div><span>MINHA CONTA</span><strong className="current-account">{currentUser.name}</strong></div></div>
-    <div className="table-toolbar"><label className="search-box search-compact"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar nome, e-mail ou CIN" /></label><span>{filtered.length} pessoas</span></div>
-    <div className="data-table-wrap"><table className="data-table members-table"><thead><tr><th>PESSOA</th><th>CIN</th><th>TELEFONE</th><th>GRAU</th><th>PERMISSÃO</th><th><span className="sr-only">Ações</span></th></tr></thead><tbody>
-      {filtered.map((member) => <tr key={member.id}><td data-label="Pessoa"><div className="table-book"><span className="avatar table-avatar">{initials(member.name)}</span><span><button type="button" className="member-history-trigger" onClick={() => onViewMember(member.id, member.name)}>{member.name}{member.id === currentUser.id && <em>você</em>}</button><small>{member.email}</small></span></div></td><td data-label="CIN" className="muted-cell cin-cell">{member.username ?? "—"}</td><td data-label="Telefone" className="muted-cell">{member.phone || "—"}</td><td data-label="Grau"><div className="member-degree-value"><strong>{isValidDegree(member.degree) ? member.degree : "Inválido"}</strong><button className="degree-edit-button" onClick={() => setDegreeDialog(member)} aria-label={`Editar grau de ${member.name}`}>Editar</button></div></td><td data-label="Permissão"><button className={`role-pill ${member.role === "admin" ? "role-admin" : "role-user"}`} onClick={() => { setRoleError(""); setRoleDialog(member); }} title="Alterar permissão"><span />{member.role === "admin" ? "Admin" : "Usuário"}<ChevronDown size={13} /></button></td><td data-label="Ações"><div className="row-actions"><button title="Editar telefone" onClick={() => setPhoneDialog(member)}><Mail size={15} /></button><button title="Redefinir senha" onClick={() => setDialog({ member, mode: "password" })}><LockKeyhole size={15} /></button><button title="Excluir conta" onClick={() => void onDelete(member)}><Trash2 size={15} /></button></div></td></tr>)}
-    </tbody></table>{filtered.length === 0 && <EmptyState title="Nenhuma pessoa encontrada" text="Tente buscar por outro nome ou CIN." />}</div>
+    <div className="table-toolbar"><label className="search-box search-compact"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar nome, e-mail ou CIM" /></label><span>{filtered.length} pessoas</span></div>
+    <div className="data-table-wrap"><table className="data-table members-table"><thead><tr><th>PESSOA</th><th>CIM</th><th>TELEFONE</th><th>GRAU</th><th>PERMISSÃO</th><th><span className="sr-only">Ações</span></th></tr></thead><tbody>
+      {filtered.map((member) => <tr key={member.id}><td data-label="Pessoa"><div className="table-book"><span className="avatar table-avatar">{initials(member.name)}</span><span><button type="button" className="member-history-trigger" onClick={() => onViewMember(member.id, member.name)}>{member.name}{member.id === currentUser.id && <em>você</em>}</button><small>{member.email}</small></span></div></td><td data-label="CIM" className="muted-cell cin-cell">{member.username ?? "—"}</td><td data-label="Telefone" className="muted-cell">{member.phone || "—"}</td><td data-label="Grau"><div className="member-degree-value"><strong>{isValidDegree(member.degree) ? member.degree : "Inválido"}</strong><button className="degree-edit-button" onClick={() => setDegreeDialog(member)} aria-label={`Editar grau de ${member.name}`}>Editar</button></div></td><td data-label="Permissão"><button className={`role-pill ${member.role === "admin" ? "role-admin" : "role-user"}`} onClick={() => { setRoleError(""); setRoleDialog(member); }} title="Alterar permissão"><span />{member.role === "admin" ? "Admin" : "Usuário"}<ChevronDown size={13} /></button></td><td data-label="Ações"><div className="row-actions"><button title="Editar telefone" onClick={() => setPhoneDialog(member)}><Mail size={15} /></button><button title="Redefinir senha" onClick={() => setDialog({ member, mode: "password" })}><LockKeyhole size={15} /></button><button title="Excluir conta" onClick={() => void onDelete(member)}><Trash2 size={15} /></button></div></td></tr>)}
+    </tbody></table>{filtered.length === 0 && <EmptyState title="Nenhuma pessoa encontrada" text="Tente buscar por outro nome ou CIM." />}</div>
     {dialog === "new" && <MemberDialog onClose={() => setDialog(null)} onSave={async (input) => { await onAdd(input); setDialog(null); }} />}
     {dialog && dialog !== "new" && <PasswordDialog member={dialog.member} onClose={() => setDialog(null)} onSave={async (password) => { await onResetPassword(dialog.member, password); setDialog(null); }} />}
     {roleDialog && <Modal title={roleDialog.role === "admin" ? "Remover privilégio administrativo?" : "Tornar administrador?"} onClose={() => setRoleDialog(null)}>
@@ -1656,7 +1656,7 @@ function ProfilePage({ user, defaultCoverUrl, onPhoneChange, onPasswordChange }:
   }
   return <>
     <section className="page-heading"><div><span className="eyebrow"><span /> SEU ESPAÇO</span><h1>Meu perfil.</h1><p>Seus dados de acesso e segurança.</p></div></section>
-    <section className="profile-panel"><div className="profile-identity"><span className="profile-avatar">{initials(user.name)}</span><div><span className="profile-role">{user.role === "admin" ? "ADMINISTRADORA" : "LEITORA"}</span><h2>{user.name}</h2><p>{user.email}</p></div></div><div className="profile-fields"><div><span>CIN</span><strong>{user.username ?? "Não informado"}</strong></div><div><span>TELEFONE</span><strong>{user.phone || "Não informado"}</strong></div><div><span>GRAU</span><strong>{user.degree ?? 0}</strong></div></div>
+    <section className="profile-panel"><div className="profile-identity"><span className="profile-avatar">{initials(user.name)}</span><div><span className="profile-role">{user.role === "admin" ? "ADMINISTRADORA" : "LEITORA"}</span><h2>{user.name}</h2><p>{user.email}</p></div></div><div className="profile-fields"><div><span>CIM</span><strong>{user.username ?? "Não informado"}</strong></div><div><span>TELEFONE</span><strong>{user.phone || "Não informado"}</strong></div><div><span>GRAU</span><strong>{user.degree ?? 0}</strong></div></div>
       <div className="phone-settings"><div><span><strong>Telefone</strong><small>Informação de contato, sem verificação obrigatória.</small></span><button className="outline-button" onClick={() => setEditingPhone(!editingPhone)}>{editingPhone ? "Cancelar" : "Editar telefone"}</button></div>{editingPhone && <form className="library-name-form" onSubmit={async (event) => {
         event.preventDefault();
         const phone = String(new FormData(event.currentTarget).get("phone"));
@@ -1773,7 +1773,21 @@ function MemberDialog({ onClose, onSave }: { onClose: () => void; onSave: (input
     finally { setPending(false); }
   }
   return <Modal title="Adicionar pessoa" onClose={onClose}><p className="modal-description">Novos cadastros começam como usuários comuns.</p>
-    <form className="modal-form" onSubmit={(event) => void submit(event)}><FormField label="Nome completo"><input name="name" required autoFocus /></FormField><FormField label="E-mail"><input name="email" type="email" required /></FormField><div className="form-row"><FormField label="CIN · 6 dígitos"><input name="cin" inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} required /></FormField><FormField label="Telefone"><PhoneInput name="phone" /></FormField></div><FormField label="Senha inicial"><input name="password" type="password" minLength={8} required /></FormField><FormField label="Confirmar senha"><input name="confirmPassword" type="password" minLength={8} required /></FormField>{error && <div className="form-error">{error}</div>}<div className="modal-actions"><button type="button" className="outline-button" onClick={onClose}>Cancelar</button><button className="primary-button" disabled={pending}>{pending ? "Criando..." : "Criar conta"}</button></div></form>
+    <form className="modal-form" onSubmit={(event) => void submit(event)}>
+      <FormField label="Nome completo"><input name="name" required autoFocus /></FormField>
+      <FormField label="E-mail"><input name="email" type="email" required /></FormField>
+      <div className="form-row">
+        <FormField label="CIM · 6 dígitos"><input name="cin" inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} required /></FormField>
+        <FormField label="Telefone"><PhoneInput name="phone" /></FormField>
+      </div>
+      <FormField label="Senha inicial"><input name="password" type="password" minLength={8} required /></FormField>
+      <FormField label="Confirmar senha"><input name="confirmPassword" type="password" minLength={8} required /></FormField>
+      {error && <div className="form-error">{error}</div>}
+      <div className="modal-actions">
+        <button type="button" className="outline-button" onClick={onClose}>Cancelar</button>
+        <button className="primary-button" disabled={pending}>{pending ? "Criando..." : "Criar conta"}</button>
+      </div>
+    </form>
   </Modal>;
 }
 
