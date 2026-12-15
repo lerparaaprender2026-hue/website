@@ -147,7 +147,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (response.status === 502 || response.status === 503) {
       message = "A API está fora do ar. Inicie o servidor da biblioteca e tente novamente.";
     } else if (/username.*already.*taken|already.*taken.*username/i.test(message)) {
-      message = "Este CIN já está cadastrado. Use outro CIN ou recupere o acesso.";
+      message = "Este CIM já está cadastrado. Use outro CIM ou recupere o acesso.";
     } else if (/email.*already|already.*email|user.*already.*exists/i.test(message)) {
       message = "Este e-mail já está cadastrado. Use outro e-mail ou faça login.";
     }
