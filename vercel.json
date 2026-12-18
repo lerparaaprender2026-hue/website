@@ -6,7 +6,7 @@
   "outputDirectory": "dist",
   "functions": {
     "api/[...path].ts": {
-      "includeFiles": ["src/**", "shared/**"]
+      "includeFiles": "{src,shared}/**"
     }
   },
   "rewrites": [
