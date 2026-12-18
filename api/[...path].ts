@@ -18,13 +18,12 @@ function deploymentOrigin(hostname: string | undefined): string | undefined {
 function getRuntimeEnv(): Env {
   const isPreview = process.env.VERCEL_ENV === "preview";
   const deploymentUrl = process.env.VERCEL_URL;
-  const prefix = isPreview ? "PREVIEW_" : "";
-  const variable = (name: string) => process.env[`${prefix}${name}`];
+  const variable = (name: string) => process.env[name];
   const baseUrl = isPreview
     ? `https://${requiredEnv("VERCEL_URL", deploymentUrl)}`
     : requiredEnv("BETTER_AUTH_URL", variable("BETTER_AUTH_URL"));
   const authSecret = requiredEnv(
-    `${prefix}BETTER_AUTH_SECRET`,
+    "BETTER_AUTH_SECRET",
     variable("BETTER_AUTH_SECRET"),
   );
   const trustedOrigins = [
@@ -38,22 +37,18 @@ function getRuntimeEnv(): Env {
 
   return {
     ACCOUNT_ID: requiredEnv(
-      `${prefix}ACCOUNT_ID`,
-      isPreview ? variable("ACCOUNT_ID") : process.env.ACCOUNT_ID || process.env.ACOUNNT_ID,
+      "ACCOUNT_ID",
+      variable("ACCOUNT_ID"),
     ),
-    DATABASE_ID: requiredEnv(`${prefix}DATABASE_ID`, variable("DATABASE_ID")),
-    API_TOKEN: requiredEnv(`${prefix}API_TOKEN`, variable("API_TOKEN")),
+    DATABASE_ID: requiredEnv("DATABASE_ID", variable("DATABASE_ID")),
+    API_TOKEN: requiredEnv("API_TOKEN", variable("API_TOKEN")),
     BETTER_AUTH_SECRET: authSecret,
     BETTER_AUTH_URL: baseUrl,
     BETTER_AUTH_TRUSTED_ORIGINS: trustedOrigins.join(","),
-    UPSTASH_REDIS_REST_URL: requiredEnv(
-      `${prefix}UPSTASH_REDIS_REST_URL`,
-      variable("UPSTASH_REDIS_REST_URL"),
-    ),
-    UPSTASH_REDIS_REST_TOKEN: requiredEnv(
-      `${prefix}UPSTASH_REDIS_REST_TOKEN`,
-      variable("UPSTASH_REDIS_REST_TOKEN"),
-    ),
+    // Logs are optional: a Redis outage must not block catalog or auth routes.
+    UPSTASH_REDIS_REST_URL: variable("UPSTASH_REDIS_REST_URL"),
+    UPSTASH_REDIS_REST_TOKEN: variable("UPSTASH_REDIS_REST_TOKEN"),
+    GOOGLE_BOOKS_API_KEY: process.env.GOOGLE_BOOKS_API_KEY,
   };
 }
 

@@ -17,11 +17,11 @@ arquivo ou outra cópia alternativa.
 ## Começar
 
 ```sh
-npm install
-npx wrangler d1 create website
+npm ci
+npm run build
 ```
 
-Copie `.dev.vars.example` para `.dev.vars` e configure `ACCOUNT_ID`,
+Use `.env.example` como referência para criar `.env` localmente e configure `ACCOUNT_ID`,
 `DATABASE_ID` e `API_TOKEN` com os dados do D1. Defina também um segredo Better
 Auth aleatório com pelo menos 32 caracteres.
 
@@ -51,7 +51,7 @@ indisponível, os logs não serão armazenados; não há cópia local ou fallbac
 `BETTER_AUTH_TRUSTED_ORIGINS` aceita uma lista separada por vírgulas de origens
 exatas. Origens do Codespaces ou de produção devem ser declaradas explicitamente;
 não há liberação automática de domínios amplos. Nunca versione tokens ou
-`.dev.vars`.
+`.env`.
 
 ## D1 e implantação
 
@@ -87,15 +87,21 @@ Cadastre estas variáveis no painel da Vercel, sem prefixo `VITE_`:
   `BETTER_AUTH_URL` e, se necessário, `BETTER_AUTH_TRUSTED_ORIGINS` para
   origens adicionais exatas. A origem de `BETTER_AUTH_URL` já é confiável.
 - `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` para logs remotos.
+- `GOOGLE_BOOKS_API_KEY` para a consulta por ISBN. Esta é a única variável nova
+  necessária para uma instalação de Production que já possui as demais credenciais.
+  O mesmo nome é usado em Preview quando a variável também estiver disponível
+  nesse escopo, sem prefixo adicional.
 
-Em Preview, a função exige as credenciais `PREVIEW_*` listadas em `.env.example`;
-ela não reutiliza as credenciais sem prefixo. Configure-as somente no escopo
-Preview, usando um D1 e Redis isolados, token e segredo de autenticação próprios,
-diferentes dos de Production. `PREVIEW_BETTER_AUTH_TRUSTED_ORIGINS` é opcional
-para origens adicionais. `BETTER_AUTH_URL` em Preview é derivada do domínio exato
-fornecido pela Vercel; não configure um valor manual. O domínio da implantação
-também é incluído como origem confiável.
-Em Production, configure apenas as variáveis sem prefixo no escopo Production.
+O domínio canônico de Production é `https://website-mu-flax-55.vercel.app/`.
+Confira que o valor **já configurado** de `BETTER_AUTH_URL` na Vercel corresponde
+a essa origem (sem caminho adicional); o código não consegue alterar variáveis
+já salvas no painel. `BETTER_AUTH_TRUSTED_ORIGINS` é opcional para origens extras.
+As variáveis de Redis são opcionais em tempo de execução: sem Redis, os logs
+ficam indisponíveis, mas login e operações da biblioteca continuam ativos.
+
+Production e Preview usam exatamente os mesmos nomes de variáveis de `.env`.
+A origem de autenticação de Preview é derivada de `VERCEL_URL`, fornecida pela
+plataforma. Credenciais idênticas nos dois escopos acessam os mesmos dados remotos.
 Em Development, `BETTER_AUTH_URL` e `BETTER_AUTH_TRUSTED_ORIGINS` devem apontar
 para as origens locais usadas no desenvolvimento.
 

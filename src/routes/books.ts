@@ -134,6 +134,61 @@ books.get("/", async (c) => {
   return c.json(result.results);
 });
 
+books.get("/lookup", async (c) => {
+  const session = await createAuth(c.env).api.getSession({ headers: c.req.raw.headers });
+  if (session?.user.role !== "admin") return c.json({ error: "Apenas administradores podem consultar livros." }, 403);
+
+  const isbn = (c.req.query("isbn") ?? "").replace(/[-\s]/g, "");
+  if (!/^\d{10,13}$/.test(isbn)) return c.json({ error: "Informe um ISBN válido com 10 ou 13 dígitos." }, 400);
+  if (!c.env.GOOGLE_BOOKS_API_KEY?.trim()) {
+    return c.json({ error: "A consulta do Google Books ainda não foi configurada no servidor." }, 503);
+  }
+
+  const url = new URL("https://www.googleapis.com/books/v1/volumes");
+  url.searchParams.set("q", `isbn:${isbn}`);
+  url.searchParams.set("maxResults", "10");
+  url.searchParams.set("key", c.env.GOOGLE_BOOKS_API_KEY);
+  const response = await fetch(url);
+  if (!response.ok) return c.json({ error: "Não foi possível consultar o Google Books agora." }, 502);
+
+  const data = await response.json() as {
+    totalItems?: number;
+    items?: Array<{ volumeInfo?: {
+      title?: string;
+      authors?: string[];
+      publisher?: string;
+      publishedDate?: string;
+      description?: string;
+      imageLinks?: { thumbnail?: string; smallThumbnail?: string; medium?: string; large?: string; extraLarge?: string };
+      industryIdentifiers?: Array<{ type?: string; identifier?: string }>;
+    } }>;
+  };
+  const normalizedIsbn = isbn.replace(/[^\dX]/gi, "").toUpperCase();
+  const matchingItem = data.items?.find((item) =>
+    item.volumeInfo?.industryIdentifiers?.some((identifier) =>
+      identifier.identifier?.replace(/[^\dX]/gi, "").toUpperCase() === normalizedIsbn,
+    ),
+  );
+  const info = matchingItem?.volumeInfo;
+  if (!info?.title) return c.json({ error: "Nenhum livro encontrado para este ISBN." }, 404);
+
+  const publishedDate = info.publishedDate?.match(/^\d{4}-\d{2}-\d{2}/)?.[0]
+    ?? (info.publishedDate?.match(/^\d{4}/)?.[0] ? `${info.publishedDate.slice(0, 4)}-01-01` : null);
+  const links = info.imageLinks;
+  const imageUrl = [links?.thumbnail, links?.smallThumbnail, links?.medium, links?.large, links?.extraLarge]
+    .find((candidate) => candidate && isValidUrl(candidate)) ?? null;
+
+  return c.json({
+    title: info.title,
+    author: info.authors?.join(", ") || null,
+    isbn,
+    publisher: info.publisher || null,
+    published_at: publishedDate,
+    description: info.description || null,
+    image_url: imageUrl?.replace(/^http:/, "https:") ?? null,
+  });
+});
+
 books.get("/:id", async (c) => {
   const session = await createAuth(c.env).api.getSession({ headers: c.req.raw.headers });
   const db = createRestD1(c.env);

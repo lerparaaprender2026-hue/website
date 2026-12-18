@@ -144,8 +144,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     const rawMessage = body?.message ?? body?.error;
     let message = rawMessage ?? "Não foi possível concluir a solicitação.";
 
-    if (response.status === 502 || response.status === 503) {
-      message = "A API está fora do ar. Inicie o servidor da biblioteca e tente novamente.";
+    if ((response.status === 502 || response.status === 503) && !rawMessage) {
+      message = "A API está temporariamente indisponível. Tente novamente em instantes.";
     } else if (/username.*already.*taken|already.*taken.*username/i.test(message)) {
       message = "Este CIM já está cadastrado. Use outro CIM ou recupere o acesso.";
     } else if (/email.*already|already.*email|user.*already.*exists/i.test(message)) {

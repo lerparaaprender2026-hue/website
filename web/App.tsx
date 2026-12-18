@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { api, post, type ActivityLog, type AuthUser, type Book, type BookInput, type LibrarySettings, type LoanOverview, type LoanRecord, type LoanRequest, type Member, type SystemLog } from "./api.ts";
+import { applyLookupSelection, type ImportField, type LookupResult } from "./book-lookup.ts";
 import { isValidDegree } from "../shared/degree.ts";
 
 type Page = "catalog" | "books" | "members" | "logs" | "settings" | "profile";
@@ -1653,6 +1654,21 @@ function ProfilePage({ user, defaultCoverUrl, onPhoneChange, onPasswordChange }:
 
 function BookDialog({ book, busy, onClose, onSave }: { book: Book | null; busy: boolean; onClose: () => void; onSave: (input: BookInput) => Promise<void> }) {
   const [error, setError] = useState("");
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const [lookupMessage, setLookupMessage] = useState("");
+  const [searchIsbn, setSearchIsbn] = useState(book?.isbn ?? "");
+  const [lookupResult, setLookupResult] = useState<LookupResult | null>(null);
+  const [importFields, setImportFields] = useState<Record<ImportField, boolean>>({ title: true, author: true, publisher: true, published_at: true, description: true, image_url: true, isbn: true });
+  const lookupSequence = useRef(0);
+  const [bookFields, setBookFields] = useState({
+    title: book?.title ?? "",
+    author: book?.author ?? "",
+    publisher: book?.publisher ?? "",
+    publishedAt: book?.published_at ?? "",
+    isbn: book?.isbn ?? "",
+    imageUrl: book?.image_url ?? "",
+    description: book?.description ?? "",
+  });
   const [format, setFormat] = useState<"physical" | "online">(book?.format ?? "physical");
   const [minimumDegree, setMinimumDegree] = useState(String(book?.minimum_degree ?? 0));
   const [degreeError, setDegreeError] = useState(
@@ -1660,6 +1676,8 @@ function BookDialog({ book, busy, onClose, onSave }: { book: Book | null; busy: 
       ? "O grau salvo está inválido. Informe um número inteiro entre 0 e 33."
       : "",
   );
+  const canImport = lookupResult && (Object.keys(importFields) as ImportField[])
+    .some((field) => Boolean(lookupResult[field] && importFields[field]));
 
   function changeMinimumDegree(value: string) {
     if (value === "") {
@@ -1685,11 +1703,34 @@ function BookDialog({ book, busy, onClose, onSave }: { book: Book | null; busy: 
     changeMinimumDegree(event.clipboardData.getData("text").trim());
   }
 
+  async function lookupByIsbn() {
+    const isbn = searchIsbn.trim();
+    if (!isbn) { setLookupMessage("Informe o ISBN para consultar."); return; }
+    const sequence = ++lookupSequence.current;
+    setLookupBusy(true);
+    setLookupMessage("");
+    setLookupResult(null);
+    try {
+      const result = await api<LookupResult>(`/api/books/lookup?isbn=${encodeURIComponent(isbn)}`);
+      if (sequence !== lookupSequence.current) return;
+      setLookupResult(result);
+      setImportFields({ title: true, author: true, publisher: true, published_at: true, description: true, image_url: true, isbn: true });
+    } catch (reason) {
+      if (sequence === lookupSequence.current) setLookupMessage(reason instanceof Error ? reason.message : "Não foi possível consultar o Google Books.");
+    } finally { if (sequence === lookupSequence.current) setLookupBusy(false); }
+  }
+
+  function useLookupResult() {
+    if (!lookupResult) return;
+    setBookFields((current) => applyLookupSelection(current, lookupResult, importFields));
+    setLookupResult(null);
+    setLookupMessage("Dados selecionados aplicados ao formulário. Para gravar, clique em salvar.");
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const accessUrl = String(form.get("accessUrl")).trim();
-    const imageUrl = String(form.get("imageUrl")).trim();
     if (degreeError || !/^\d+$/.test(minimumDegree) || !isValidDegree(Number(minimumDegree))) {
       setError("O grau mínimo deve ser um número inteiro entre 0 e 33.");
       return;
@@ -1700,38 +1741,59 @@ function BookDialog({ book, busy, onClose, onSave }: { book: Book | null; busy: 
     }
     try {
       await onSave({
-        title: String(form.get("title")).trim(),
-        author: String(form.get("author")).trim(),
-        isbn: String(form.get("isbn")).trim() || null,
+        title: bookFields.title.trim(),
+        author: bookFields.author.trim(),
+        isbn: bookFields.isbn.trim() || null,
         stock: 0,
         format,
         access_url: format === "online" ? accessUrl : null,
-        publisher: String(form.get("publisher")).trim(),
-        published_at: String(form.get("publishedAt")).trim(),
-        description: String(form.get("description")).trim() || null,
+        publisher: bookFields.publisher.trim(),
+        published_at: bookFields.publishedAt.trim(),
+        description: bookFields.description.trim() || null,
         minimum_degree: Number(minimumDegree),
-        image_url: imageUrl || null,
+        image_url: bookFields.imageUrl.trim() || null,
       });
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Erro ao salvar."); }
   }
   return <Modal title={book ? "Editar livro" : "Novo livro"} onClose={onClose}>
     <p className="modal-description">{book ? "Atualize as informações deste título." : "Inclua um novo título no catálogo da biblioteca."}</p>
     <form className="modal-form" onSubmit={(event) => void submit(event)}>
-      <FormField label="Nome do livro"><input name="title" defaultValue={book?.title} required autoFocus placeholder="Nome do livro" /></FormField>
-      <FormField label="Autor"><input name="author" defaultValue={book?.author} required placeholder="Nome do autor ou autora" /></FormField>
-      <div className="form-row"><FormField label="Editora"><input name="publisher" defaultValue={book?.publisher ?? ""} required /></FormField><FormField label="Data de publicação"><input name="publishedAt" type="date" defaultValue={book?.published_at ?? ""} required /></FormField></div>
+      <FormField label="Nome do livro"><input name="title" value={bookFields.title} onChange={(event) => setBookFields((current) => ({ ...current, title: event.target.value }))} required autoFocus placeholder="Nome do livro" /></FormField>
+      <FormField label="Autor"><input name="author" value={bookFields.author} onChange={(event) => setBookFields((current) => ({ ...current, author: event.target.value }))} required placeholder="Nome do autor ou autora" /></FormField>
+      <div className="form-row"><FormField label="Editora"><input name="publisher" value={bookFields.publisher} onChange={(event) => setBookFields((current) => ({ ...current, publisher: event.target.value }))} required /></FormField><FormField label="Data de publicação"><input name="publishedAt" type="date" value={bookFields.publishedAt} onChange={(event) => setBookFields((current) => ({ ...current, publishedAt: event.target.value }))} required /></FormField></div>
       <div className="format-choice"><span>Estado</span><div><button type="button" className={format === "physical" ? "active" : ""} onClick={() => setFormat("physical")}>Físico</button><button type="button" className={format === "online" ? "active" : ""} onClick={() => setFormat("online")}>Online</button></div></div>
       {format === "online" && <FormField label="Link de acesso"><input name="accessUrl" type="url" defaultValue={book?.access_url ?? ""} required placeholder="https://" /></FormField>}
+      <FormField label="ISBN do livro (opcional)"><input name="isbn" value={bookFields.isbn} onChange={(event) => setBookFields((current) => ({ ...current, isbn: event.target.value }))} placeholder="978..." /></FormField>
       <div className="form-row">
         <div className="book-degree-field">
           <FormField label="Grau mínimo (0–33)"><input name="minimumDegree" type="number" inputMode="numeric" min="0" max="33" step="1" value={minimumDegree} onChange={(event) => changeMinimumDegree(event.target.value)} onKeyDown={blockInvalidDegreeKeys} onPaste={pasteMinimumDegree} aria-describedby={degreeError ? "book-degree-error" : undefined} aria-invalid={Boolean(degreeError)} required /></FormField>
           {degreeError && <p id="book-degree-error" className="form-error" role="alert">{degreeError}</p>}
         </div>
-        <FormField label="ISBN (opcional)"><input name="isbn" defaultValue={book?.isbn ?? ""} placeholder="978..." /></FormField>
+        <div className="isbn-lookup-field"><FormField label="ISBN para consulta"><input value={searchIsbn} onChange={(event) => { lookupSequence.current += 1; setLookupBusy(false); setLookupResult(null); setLookupMessage(""); setSearchIsbn(event.target.value); }} placeholder="978..." /></FormField><button type="button" className="outline-button isbn-lookup-button" onClick={() => void lookupByIsbn()} disabled={lookupBusy || busy}>{lookupBusy ? "Consultando..." : "Buscar ISBN"}</button></div>
       </div>
-      <FormField label="URL da imagem de capa (opcional)"><input name="imageUrl" type="url" defaultValue={book?.image_url ?? ""} placeholder="https://" /></FormField>
-      <FormField label="Descrição (opcional)"><textarea name="description" defaultValue={book?.description ?? ""} rows={3} placeholder="Breve descrição do livro" /></FormField>
+      {lookupResult && <section className="isbn-lookup-preview" aria-label="Dados encontrados no Google Books">
+        <strong>Dados encontrados para conferência</strong>
+        <p>Selecione o que deseja importar. Os dados atuais só mudam após clicar em “Utilizar dados deste livro”.</p>
+        {([
+          ["title", "Nome do livro", lookupResult.title],
+          ["isbn", "ISBN do livro", lookupResult.isbn],
+          ["author", "Autor", lookupResult.author],
+          ["publisher", "Editora", lookupResult.publisher],
+          ["published_at", "Data de publicação", lookupResult.published_at],
+          ["description", "Descrição", lookupResult.description],
+          ["image_url", "URL da capa", lookupResult.image_url],
+        ] as const).map(([field, label, value]) => <label className="isbn-lookup-option" key={field}>
+          <input type="checkbox" checked={Boolean(value) && importFields[field]} disabled={!value} onChange={(event) => setImportFields((current) => ({ ...current, [field]: event.target.checked }))} />
+          <span><strong>{label}</strong><small>{value || "Não disponível no Google Books; valor atual preservado"}</small></span>
+        </label>)}
+        {lookupResult.image_url && <div className="book-form-cover-preview" aria-label="Prévia da capa encontrada"><CoverImage imageUrl={lookupResult.image_url} defaultCoverUrl="" alt="Capa encontrada no Google Books" className="book-form-cover-image" loading="eager" /></div>}
+        <div className="isbn-lookup-actions"><button type="button" className="primary-button" onClick={useLookupResult} disabled={busy || !canImport}>Utilizar dados deste livro</button><button type="button" className="outline-button" onClick={() => { setLookupResult(null); setLookupMessage(""); }}>Descartar resultado</button></div>
+      </section>}
+      <FormField label="URL da imagem de capa (opcional)"><input name="imageUrl" type="url" value={bookFields.imageUrl} onChange={(event) => setBookFields((current) => ({ ...current, imageUrl: event.target.value }))} placeholder="https://" /></FormField>
+      {bookFields.imageUrl && <div className="book-form-cover-preview" aria-label="Prévia da capa"><CoverImage imageUrl={bookFields.imageUrl} defaultCoverUrl="" alt="Prévia da capa do livro" className="book-form-cover-image" loading="eager" /></div>}
+      <FormField label="Descrição (opcional)"><textarea name="description" value={bookFields.description} onChange={(event) => setBookFields((current) => ({ ...current, description: event.target.value }))} rows={3} placeholder="Breve descrição do livro" /></FormField>
       {error && <div className="form-error">{error}</div>}
+      {lookupMessage && <div className={lookupMessage.startsWith("Dados") ? "form-success" : "form-error"}>{lookupMessage}</div>}
       <div className="modal-actions"><button type="button" className="outline-button" disabled={busy} onClick={onClose}>Cancelar</button><button className="primary-button" disabled={busy || Boolean(degreeError)}>{busy ? "Salvando..." : book ? "Salvar alterações" : "Adicionar ao acervo"}</button></div>
     </form>
   </Modal>;

@@ -35,7 +35,7 @@ export function isRemoteD1Unavailable(error: unknown): boolean {
 }
 
 export function createRestD1(env: Env): D1Database {
-  const accountId = env.ACCOUNT_ID || env.ACOUNNT_ID;
+  const accountId = env.ACCOUNT_ID;
   if (!accountId || !env.DATABASE_ID || !env.API_TOKEN) {
     throw new Error("Configuração do banco remoto incompleta.");
   }
@@ -55,13 +55,17 @@ export function createRestD1(env: Env): D1Database {
       },
     );
 
-    const body = await response.json() as RestApiResponse;
-    if (!response.ok || !body.success) {
-      const message = body.errors?.[0]?.message ?? "Falha ao consultar o D1 remoto.";
-      throw new RemoteD1Error(message, response.status);
+    const body = await response.json().catch(() => null) as RestApiResponse | null;
+    const query = body?.result?.[0];
+    if (!response.ok || !body?.success || !query) {
+      const message = body?.errors?.[0]?.message ?? "Falha ao consultar o D1 remoto.";
+      throw new RemoteD1Error(message, response.ok ? 502 : response.status);
+    }
+    if (query.success === false) {
+      throw new RemoteD1Error(body.errors?.[0]?.message ?? "Consulta rejeitada pelo D1 remoto.", 400);
     }
 
-    return body.result?.[0] ?? { results: [], success: true, meta: {} };
+    return query;
   }
 
   function prepare(sql: string) {

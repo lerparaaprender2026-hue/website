@@ -328,6 +328,19 @@ button:disabled { cursor: wait; opacity: .68; }
 .loan-error { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 18px; padding: 13px 15px; border: 1px solid #edc9bf; border-radius: 7px; color: #8d4034; background: #fff5f2; font-size: 12px; line-height: 1.5; }
 .loan-error .outline-button { flex: none; min-height: 40px; }
 .book-degree-field { min-width: 0; display: grid; align-content: start; gap: 6px; }
+.isbn-lookup-field { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.isbn-lookup-button { min-height: 38px; white-space: nowrap; }
+.form-success { padding: 9px 11px; border: 1px solid #c8e6d3; border-radius: 5px; color: #246a43; background: #f0faf4; font-size: 11px; line-height: 1.45; }
+.book-form-cover-preview { width: 112px; height: 148px; overflow: hidden; border: 1px solid #dce8f2; border-radius: 6px; background: #e8f2fb; }
+.book-form-cover-image { width: 100%; height: 100%; }
+.isbn-lookup-preview { display: grid; gap: 10px; padding: 14px; border: 1px solid #c8e6d3; border-radius: 7px; background: #f5fbf7; }
+.isbn-lookup-preview > strong { font-size: 13px; color: #285a3e; }
+.isbn-lookup-preview > p { margin: 0; font-size: 11px; line-height: 1.5; }
+.isbn-lookup-option { display: flex; align-items: start; gap: 9px; font-size: 12px; cursor: pointer; }
+.isbn-lookup-option input { margin-top: 3px; flex: none; }
+.isbn-lookup-option span { display: grid; gap: 3px; min-width: 0; }
+.isbn-lookup-option small { overflow-wrap: anywhere; color: #52655a; line-height: 1.4; }
+.isbn-lookup-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .book-degree-field .form-error { padding: 8px 10px; }
 .member-degree-value { min-width: 100px; display: flex; align-items: center; gap: 8px; }
 .member-degree-value > strong { min-width: 22px; color: #234b70; font-size: 14px; font-variant-numeric: tabular-nums; }
