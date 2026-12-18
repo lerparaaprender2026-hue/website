@@ -20,9 +20,12 @@ interface RestApiResponse {
 }
 
 class RemoteD1Error extends Error {
-  constructor(message: string, readonly status: number) {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
     super(message);
     this.name = "RemoteD1Error";
+    this.status = status;
   }
 }
 
